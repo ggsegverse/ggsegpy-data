@@ -6,6 +6,9 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
 
 1. **Weekly sync** checks [ggsegverse.r-universe.dev](https://ggsegverse.r-universe.dev/api/packages) for atlas updates
 2. **Changed atlases** (by SHA/version) are exported from R to compressed parquet
+   via `scripts/export_atlas.R`; the format is defined once in
+   `scripts/export_fun.R`, which ggsegpy also sources to rebuild its bundled
+   atlases
 3. **GitHub releases** host the parquet files with checksums
 4. **registry.json** tracks all available atlases and their download URLs
 
@@ -30,6 +33,18 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
   }
 }
 ```
+
+## Export Format
+
+Per atlas, built from the `ggseg.formats` accessors (`atlas_core()`,
+`atlas_sf()`, `atlas_vertices()`, `atlas_meshes()`, `atlas_centerlines()`):
+
+| File | Columns |
+|------|---------|
+| `{name}_core.parquet` | every `atlas_core()` column (`hemi`, `region`, `label`, `display`, ...) plus `color` |
+| `{name}_2d.parquet` | `label`, `view`, `geometry_wkt`; context geometry has no core row |
+| `{name}_3d.parquet` | cortical/cerebellar: `label`, `vertex_indices` (0-based); subcortical/white_matter: `label`, `vertices_{x,y,z}`, `faces_{i,j,k}` (0-based); tract: `label`, `centerline`, `tangents` (column-major n x 3) |
+| `{name}_meta.json` | `atlas`, `type` |
 
 ## Usage in ggsegpy
 
