@@ -28,7 +28,7 @@ sources to rebuild its bundled atlases.
     "sha": "abc123...",
     "title": "Schaefer Atlas for the 'ggseg' Ecosystem",
     "exported": true,
-    "release_tag": "ggsegSchaefer-v2.0.0",
+    "release_tag": "v2.0.0",
     "files": [
       {
         "name": "schaefer_400_7n.parquet",
