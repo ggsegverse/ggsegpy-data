@@ -1,4 +1,4 @@
-# ggsegpy-data
+# ggsegpy-data <img src="man/figures/logo.png" align="right" height="139" alt="ggsegpy-data logo" />
 
 Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-synced from the [ggsegverse r-universe](https://ggsegverse.r-universe.dev).
 
