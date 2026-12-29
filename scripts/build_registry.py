@@ -18,6 +18,8 @@ import requests
 ORG = "ggsegverse"
 API = "https://api.github.com"
 REGISTRY = Path("registry.json")
+# ggseg* repositories that are not atlas packages but may carry parquet releases.
+NOT_ATLAS_PACKAGES = {"ggsegpy-data", "ggsegpy", "ggseg.meshes", "ggseg.formats"}
 
 session = requests.Session()
 session.headers["Accept"] = "application/vnd.github+json"
@@ -73,6 +75,8 @@ def main():
     found = 0
     for repo in paginate(f"{API}/orgs/{ORG}/repos", type="public"):
         if not repo["name"].startswith("ggseg") or repo["archived"]:
+            continue
+        if repo["name"] in NOT_ATLAS_PACKAGES:
             continue
         release, assets = exported_release(repo["name"])
         if release is None:
