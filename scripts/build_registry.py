@@ -2,8 +2,8 @@
 """Index the atlas exports that ggsegverse atlas packages attach to their releases.
 
 Every atlas package runs the `export-python-atlas` workflow from
-ggsegverse/.github on release, which attaches `*_meta.json` and the parquet
-tables next to it. This script finds the newest such release per repository
+ggsegverse/.github on release, which attaches one `{name}.parquet` per
+atlas. This script finds the newest such release per repository
 and writes registry.json for ggsegpy's fetch_atlas(). Entries whose
 repository has no export yet are kept as they were.
 """
@@ -39,12 +39,8 @@ def exported_release(repo):
     for release in paginate(f"{API}/repos/{ORG}/{repo}/releases"):
         if release["draft"] or release["prerelease"]:
             continue
-        assets = [
-            a
-            for a in release["assets"]
-            if a["name"].endswith(("_meta.json", ".parquet"))
-        ]
-        if any(a["name"].endswith("_meta.json") for a in assets):
+        assets = [a for a in release["assets"] if a["name"].endswith(".parquet")]
+        if assets:
             return release, assets
     return None, []
 
