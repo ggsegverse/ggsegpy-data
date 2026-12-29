@@ -1,0 +1,61 @@
+# Proves the exporter still writes the documented format: sources it (its
+# self-checks run), exports ggseg.formats' bundled atlases through the real
+# driver, validates every file against the contract, and dry-runs the indexer.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install pyarrow requests ruff
+
+      - name: Lint
+        run: |
+          ruff check scripts
+          ruff format --check scripts
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgdal-dev libproj-dev libgeos-dev libudunits2-dev
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::arrow
+            any::sf
+            ggsegverse/ggseg.formats
+
+      - name: Export ggseg.formats' bundled atlases
+        run: Rscript scripts/export_atlas.R ggseg.formats
+
+      - name: Validate the export against the format contract
+        run: python scripts/check_export.py exports/ggseg.formats
+
+      - name: Dry-run the registry indexer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp registry.json "$RUNNER_TEMP/before.json"
+          python scripts/build_registry.py
+          python -c "import json; json.load(open('registry.json'))"
+          git checkout -- registry.json

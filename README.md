@@ -4,13 +4,20 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
 
 ## How It Works
 
-1. **Weekly sync** checks [ggsegverse.r-universe.dev](https://ggsegverse.r-universe.dev/api/packages) for atlas updates
-2. **Changed atlases** (by SHA/version) are exported from R to compressed parquet
-   via `scripts/export_atlas.R`; the format is defined once in
-   `scripts/export_fun.R`, which ggsegpy also sources to rebuild its bundled
-   atlases
-3. **GitHub releases** host the parquet files with checksums
-4. **registry.json** tracks all available atlases and their download URLs
+1. Every atlas package runs the `export-python-atlas` workflow from
+   [ggsegverse/.github](https://github.com/ggsegverse/.github) when it
+   publishes a release. It exports the package's atlases with
+   `scripts/export_atlas.R` here and attaches
+   one `{name}.parquet` per atlas to that release.
+2. **Daily**, `scripts/build_registry.py` lists every `ggseg*` repository in
+   the organisation, finds the newest release carrying such an export, and
+   writes `registry.json` with download URLs and SHA-256 digests. Entries
+   whose repository has not exported yet are left as they were.
+3. ggsegpy's `fetch_atlas()` reads `registry.json` and downloads from the
+   atlas repository's release.
+
+The format is defined once in `scripts/export_fun.R`, which ggsegpy also
+sources to rebuild its bundled atlases.
 
 ## Registry Format
 
@@ -21,11 +28,11 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
     "sha": "abc123...",
     "title": "Schaefer Atlas for the 'ggseg' Ecosystem",
     "exported": true,
-    "release_tag": "ggsegSchaefer-v2.0.0",
+    "release_tag": "v2.0.0",
     "files": [
       {
         "name": "schaefer_400_7n.parquet",
-        "url": "https://github.com/ggsegverse/ggsegpy-data/releases/download/...",
+        "url": "https://github.com/ggsegverse/ggsegSchaefer/releases/download/v2.0.0/...",
         "sha256": "...",
         "size": 12345
       }
@@ -65,16 +72,16 @@ schaefer = fetch_atlas("schaefer_400_7n")
 
 ## Manual Trigger
 
-To force re-export an atlas:
+To re-export an atlas, run its own workflow against its latest release:
 
 ```bash
-gh workflow run sync-atlases.yml -f atlas=ggsegSchaefer
+gh workflow run export-python-atlas.yaml -R ggsegverse/ggsegSchaefer
 ```
 
-To re-export all atlases:
+To rebuild the index without waiting for the daily run:
 
 ```bash
-gh workflow run sync-atlases.yml -f force_all=true
+gh workflow run build-registry.yml
 ```
 
 ## Available Atlases
