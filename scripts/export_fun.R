@@ -25,17 +25,15 @@ null_or <- function(values, where, n, labels) {
   out
 }
 
-# Faces are rebased to 0. Without a declared face_index_base the base is
-# only knowable when every vertex is referenced, so that is required.
+# Faces are rebased to 0. Without a declared face_index_base, an index 0
+# proves 0-based and an index equal to the vertex count proves 1-based.
 rebase_faces <- function(mesh) {
   faces <- as.matrix(mesh$faces)
   n <- nrow(mesh$vertices)
   base <- attr(mesh, "face_index_base")
   if (is.null(base)) {
-    base <- min(faces)
-    if (!identical(sort(unique(as.vector(faces))), seq(base, length.out = n))) {
-      stop("Mesh has no face_index_base attribute and does not reference every vertex, so its index base is ambiguous.")
-    }
+    base <- if (min(faces) == 0) 0L else if (max(faces) == n) 1L else
+      stop("index base is ambiguous: no face_index_base, no index 0 and no index ", n)
   }
   faces <- faces - base
   stopifnot(min(faces) >= 0, max(faces) < n)
@@ -84,7 +82,14 @@ atlas_table <- function(atlas) {
   }
   if (ggseg.formats::has_atlas_meshes(atlas)) {
     m <- ggseg.formats::atlas_meshes(atlas)
-    structs <- lapply(m$mesh, mesh_struct)
+    structs <- Map(
+      function(mesh, label) {
+        tryCatch(mesh_struct(mesh), error = function(e) {
+          stop(label, ": ", conditionMessage(e), call. = FALSE)
+        })
+      },
+      m$mesh, m$label
+    )
     where <- match(m$label, labels)
     # A data.frame of list columns becomes a struct of lists; rows without a
     # mesh get null lists.
@@ -120,3 +125,12 @@ export_atlas <- function(atlas, atlas_name, out_dir) {
   arrow::write_parquet(table, out_file, compression = "zstd")
   cat("    Wrote:", out_file, "(", table$num_rows, "rows )\n")
 }
+
+# Self-checks for the guards above, run whenever this file is sourced.
+local({
+  stopifnot(inherits(try(null_or(list(1), NA_integer_, 1, "x"), silent = TRUE), "try-error"))
+  one_based <- list(vertices = data.frame(x = 1:3, y = 1:3, z = 1:3), faces = data.frame(i = 1L, j = 2L, k = 3L))
+  stopifnot(identical(min(rebase_faces(one_based)), 0L))
+  ambiguous <- list(vertices = data.frame(x = 1:3, y = 1:3, z = 1:3), faces = data.frame(i = 1L, j = 2L, k = 2L))
+  stopifnot(inherits(try(rebase_faces(ambiguous), silent = TRUE), "try-error"))
+})
