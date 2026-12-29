@@ -43,7 +43,8 @@ Per atlas, built from the `ggseg.formats` accessors (`atlas_core()`,
 |------|---------|
 | `{name}_core.parquet` | every `atlas_core()` column (`hemi`, `region`, `label`, `display`, ...) plus `color` |
 | `{name}_2d.parquet` | `label`, `view`, `geometry_wkt`; context geometry has no core row |
-| `{name}_3d.parquet` | cortical/cerebellar: `label`, `vertex_indices` (0-based); subcortical/white_matter: `label`, `vertices_{x,y,z}`, `faces_{i,j,k}` (0-based); tract: `label`, `centerline`, `tangents` (column-major n x 3) |
+| `{name}_3d.parquet` | cortical/cerebellar/hippocampal: `label`, `vertex_indices` (0-based); subcortical/white_matter: `label`, `vertices_{x,y,z}`, `faces_{i,j,k}` (0-based); tract: `label`, `centerline`, `tangents` (column-major n x 3) |
+| `{name}_nuclei.parquet` | cerebellar only: the deep nuclei meshes, same columns as a subcortical `_3d` |
 | `{name}_meta.json` | `atlas`, `type` |
 
 ## Usage in ggsegpy
