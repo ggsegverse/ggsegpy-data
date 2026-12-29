@@ -24,7 +24,7 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
     "release_tag": "ggsegSchaefer-v2.0.0",
     "files": [
       {
-        "name": "schaefer_400_7n_2d.parquet",
+        "name": "schaefer_400_7n.parquet",
         "url": "https://github.com/ggsegverse/ggsegpy-data/releases/download/...",
         "sha256": "...",
         "size": 12345
@@ -36,16 +36,23 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
 
 ## Export Format
 
-Per atlas, built from the `ggseg.formats` accessors (`atlas_core()`,
-`atlas_sf()`, `atlas_vertices()`, `atlas_meshes()`, `atlas_centerlines()`):
+One parquet file per atlas, `{name}.parquet`, built from the `ggseg.formats`
+accessors (`atlas_core()`, `atlas_sf()`, `atlas_vertices()`, `atlas_meshes()`,
+`atlas_centerlines()`) by `scripts/export_fun.R`. One row per label; nothing is
+repeated.
 
-| File | Columns |
-|------|---------|
-| `{name}_core.parquet` | every `atlas_core()` column (`hemi`, `region`, `label`, `display`, ...) plus `color` |
-| `{name}_2d.parquet` | `label`, `view`, `geometry_wkt`; context geometry has no core row |
-| `{name}_3d.parquet` | cortical/cerebellar/hippocampal: `label`, `vertex_indices` (0-based); subcortical/white_matter: `label`, `vertices_{x,y,z}`, `faces_{i,j,k}` (0-based); tract: `label`, `centerline`, `tangents` (column-major n x 3) |
-| `{name}_nuclei.parquet` | cerebellar only: the deep nuclei meshes, same columns as a subcortical `_3d` |
-| `{name}_meta.json` | `atlas`, `type` |
+| Column | Type | Content |
+|--------|------|---------|
+| `label`, `hemi`, `region`, `display`, ... | string | every `atlas_core()` column, null on context rows |
+| `color` | string | from `atlas_plot_palette()` |
+| `context` | bool | geometry with no core row (medial wall, outline) |
+| `geometry` | `list<struct<view, wkb>>` | 2D polygons per view, as WKB |
+| `vertex_indices` | `list<int32>` | 0-based into the shared surface mesh |
+| `mesh` | `struct<x, y, z, i, j, k>` | the structure's own mesh, faces 0-based |
+| `centerline`, `tangents` | `list<struct<x, y, z>>` | tract centerlines |
+
+File metadata: `ggseg.atlas`, `ggseg.type`, `ggseg.schema` (the ggseg.formats
+atlas schema version it was built against).
 
 ## Usage in ggsegpy
 
