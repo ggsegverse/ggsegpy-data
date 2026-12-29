@@ -15,18 +15,35 @@
 # File metadata: ggseg.atlas, ggseg.type, ggseg.schema (the ggseg.formats
 # atlas schema version the file was built against).
 
-null_or <- function(values, where, n) {
+null_or <- function(values, where, n, labels) {
+  if (length(values) != length(where)) stop("null_or: values and positions differ in length")
+  if (anyNA(where)) {
+    stop("Labels with geometry but no core or 2D row: ", paste(labels[is.na(where)], collapse = ", "))
+  }
   out <- vector("list", n)
   out[where] <- values
   out
 }
 
-mesh_struct <- function(mesh) {
+# Faces are rebased to 0. Without a declared face_index_base the base is
+# only knowable when every vertex is referenced, so that is required.
+rebase_faces <- function(mesh) {
   faces <- as.matrix(mesh$faces)
+  n <- nrow(mesh$vertices)
   base <- attr(mesh, "face_index_base")
-  if (is.null(base)) base <- min(faces)
+  if (is.null(base)) {
+    base <- min(faces)
+    if (!identical(sort(unique(as.vector(faces))), seq(base, length.out = n))) {
+      stop("Mesh has no face_index_base attribute and does not reference every vertex, so its index base is ambiguous.")
+    }
+  }
   faces <- faces - base
-  stopifnot(min(faces) >= 0, max(faces) < nrow(mesh$vertices))
+  stopifnot(min(faces) >= 0, max(faces) < n)
+  faces
+}
+
+mesh_struct <- function(mesh) {
+  faces <- rebase_faces(mesh)
   list(
     x = mesh$vertices$x, y = mesh$vertices$y, z = mesh$vertices$z,
     i = as.integer(faces[, 1]), j = as.integer(faces[, 2]), k = as.integer(faces[, 3])
@@ -50,8 +67,8 @@ atlas_table <- function(atlas) {
     wkb <- unclass(sf::st_as_binary(sf::st_geometry(sf_data)))
     by_label <- split(seq_len(nrow(sf_data)), sf_data$label)
     geometry <- null_or(
-      lapply(by_label, function(i) { d <- data.frame(view = sf_data$view[i]); d$wkb <- wkb[i]; d }),
-      match(names(by_label), labels), length(labels)
+      lapply(by_label, function(i) data.frame(view = sf_data$view[i], wkb = I(wkb[i]))),
+      match(names(by_label), labels), length(labels), names(by_label)
     )
   }
 
@@ -63,7 +80,7 @@ atlas_table <- function(atlas) {
 
   if (ggseg.formats::has_atlas_vertices(atlas)) {
     v <- ggseg.formats::atlas_vertices(atlas)
-    columns$vertex_indices <- null_or(lapply(v$vertices, as.integer), match(v$label, labels), length(labels))
+    columns$vertex_indices <- null_or(lapply(v$vertices, as.integer), match(v$label, labels), length(labels), v$label)
   }
   if (ggseg.formats::has_atlas_meshes(atlas)) {
     m <- ggseg.formats::atlas_meshes(atlas)
@@ -73,15 +90,15 @@ atlas_table <- function(atlas) {
     # mesh get null lists.
     mesh <- data.frame(row.names = seq_along(labels))
     for (field in c("x", "y", "z", "i", "j", "k")) {
-      mesh[[field]] <- null_or(lapply(structs, `[[`, field), where, length(labels))
+      mesh[[field]] <- null_or(lapply(structs, `[[`, field), where, length(labels), m$label)
     }
     columns$mesh <- mesh
   }
   if (ggseg.formats::has_atlas_centerlines(atlas)) {
     cl <- ggseg.formats::atlas_centerlines(atlas)
     where <- match(cl$label, labels)
-    columns$centerline <- null_or(lapply(cl$points, points_frame), where, length(labels))
-    columns$tangents <- null_or(lapply(cl$tangents, points_frame), where, length(labels))
+    columns$centerline <- null_or(lapply(cl$points, points_frame), where, length(labels), cl$label)
+    columns$tangents <- null_or(lapply(cl$tangents, points_frame), where, length(labels), cl$label)
   }
   columns <- Filter(Negate(is.null), columns)
 
@@ -89,6 +106,9 @@ atlas_table <- function(atlas) {
   table$metadata$ggseg.atlas <- ggseg.formats::atlas_name(atlas)
   table$metadata$ggseg.type <- ggseg.formats::atlas_type(atlas)
   table$metadata$ggseg.schema <- as.character(ggseg.formats::atlas_schema(atlas))
+  # R's arrow records the writer's R version in an `r` key; it is R-only
+  # serialisation and would make identical exports differ across R versions.
+  table$metadata$r <- NULL
   table
 }
 
@@ -98,5 +118,5 @@ export_atlas <- function(atlas, atlas_name, out_dir) {
   table <- atlas_table(atlas)
   out_file <- file.path(out_dir, paste0(atlas_name, ".parquet"))
   arrow::write_parquet(table, out_file, compression = "zstd")
-  cat("    Wrote:", out_file, "(", table$num_rows, "labels )\n")
+  cat("    Wrote:", out_file, "(", table$num_rows, "rows )\n")
 }
