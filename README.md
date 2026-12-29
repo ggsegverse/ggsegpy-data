@@ -8,7 +8,7 @@ Brain atlas data for [ggsegpy](https://github.com/ggsegverse/ggsegpy), auto-sync
    [ggsegverse/.github](https://github.com/ggsegverse/.github) when it
    publishes a release. It exports the package's atlases with
    `scripts/export_atlas.R` here and attaches the parquet tables and
-   `*_meta.json` to that release.
+   one `{name}.parquet` per atlas to that release.
 2. **Daily**, `scripts/build_registry.py` lists every `ggseg*` repository in
    the organisation, finds the newest release carrying such an export, and
    writes `registry.json` with download URLs and SHA-256 digests. Entries
